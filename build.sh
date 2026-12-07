@@ -9,6 +9,7 @@ mkdir -p "$APP/Contents/MacOS" "$APP/Contents/Resources"
 cp .build/release/ClaudeSwitch "$APP/Contents/MacOS/ClaudeSwitch"
 cp Info.plist "$APP/Contents/Info.plist"
 cp AppIcon.icns "$APP/Contents/Resources/AppIcon.icns"
+cp scripts/desktop-switch.sh "$APP/Contents/Resources/desktop-switch.sh"
 codesign --force --sign - "$APP"
 echo "Built $APP"
 if [[ "${1:-}" == "--install" ]]; then

@@ -392,6 +392,21 @@ struct AccountRow: View {
                 }
             }
             UsageBlock(icon: "calendar", title: "Weekly", window: u?.weekly, length: 7 * 86_400, hovering: $hovering)
+            if DesktopApp.installed && !state.demo {
+                HStack(spacing: 6) {
+                    Image(systemName: "macwindow").font(.system(size: 10)).foregroundStyle(Theme.subtle)
+                    if state.desktopSwitching == account.id {
+                        Text("Moving the Claude app…").font(Theme.micro).foregroundStyle(Theme.subtle)
+                    } else if state.desktopID == account.id {
+                        Text("Claude app signed in here").font(Theme.micro).foregroundStyle(Theme.subtle)
+                    } else {
+                        Text("Claude app").font(Theme.micro).foregroundStyle(Theme.subtle)
+                        Spacer()
+                        HoverButton(title: "Use in app", icon: "macwindow") { state.switchDesktop(to: account.id) }
+                            .disabled(state.desktopSwitching != nil)
+                    }
+                }
+            }
             if let e = state.errors[account.id] {
                 Text(e).font(Theme.micro).foregroundStyle(Theme.warnInk).lineLimit(1)
             }
