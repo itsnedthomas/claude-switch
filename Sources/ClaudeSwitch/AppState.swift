@@ -97,6 +97,9 @@ final class AppState: ObservableObject {
     @Published var login: LoginSession?
     @Published var loginURL: URL?
     @Published var plan: Plan?
+    /// The account the Claude desktop app is signed in to, and the one it is moving to.
+    @Published var desktopID: String?
+    @Published var desktopSwitching: String?
     /// Cursor and Codex accounts shown under the Claude plans, as many of each as you like.
     @Published var providers: [ProviderAccount] = []
     /// The tool being signed in to in the browser right now.
@@ -292,6 +295,7 @@ final class AppState: ObservableObject {
 
     /// Opening the panel refreshes anything more than two minutes old.
     func refreshIfStale() {
+        readDesktop()
         if usage.values.contains(where: { $0.fetchedAt.timeIntervalSinceNow < -120 }) { refresh() }
     }
 
