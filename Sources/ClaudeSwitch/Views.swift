@@ -544,7 +544,7 @@ struct UsageBlock: View {
                 ZStack(alignment: .leading) {
                     Capsule().fill(Theme.lineSoft)
                     Capsule().fill(toneColor(look.tone))
-                        .frame(width: max(pct > 0 ? 4 : 0, g.size.width * min(max(pct, 0), 100) / 100) * appear(shown, delay: 0.15, duration: 0.7))
+                        .frame(width: max(pct > 0 ? 4 : 0, g.size.width * CGFloat(min(max(pct, 0), 100)) / CGFloat(100)) * appear(shown, delay: 0.15, duration: 0.7))
                 }
             }
             .frame(height: 4)
@@ -693,52 +693,73 @@ struct WeekCard: View {
         }
     }
 
+    @ChartContentBuilder
+    private var paceMarks: some ChartContent {
+        if f.sharedReset, let p = f.plans.first {
+            LineMark(x: .value("t", p.start), y: .value("%", 0), series: .value("s", "pace"))
+                .foregroundStyle(Theme.subtle.opacity(0.7)).lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
+            LineMark(x: .value("t", p.reset), y: .value("%", 100), series: .value("s", "pace"))
+                .foregroundStyle(Theme.subtle.opacity(0.7)).lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
+        }
+    }
+
+    @ChartContentBuilder
+    private func combinedMarks(now: Date) -> some ChartContent {
+        let series = f.combinedSeries(now: now)
+        ForEach(Array(series.actual.enumerated()), id: \.offset) { _, pt in
+            AreaMark(x: .value("t", pt.0), y: .value("%", pt.1)).foregroundStyle(Theme.accent.opacity(0.1))
+            LineMark(x: .value("t", pt.0), y: .value("%", pt.1), series: .value("s", "combined"))
+                .foregroundStyle(Theme.accent).lineStyle(StrokeStyle(lineWidth: 2))
+        }
+        ForEach(Array(series.ahead.enumerated()), id: \.offset) { _, pt in
+            LineMark(x: .value("t", pt.0), y: .value("%", pt.1), series: .value("s", "combined-ahead"))
+                .foregroundStyle(Theme.accent.opacity(0.6)).lineStyle(StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
+        }
+        PointMark(x: .value("t", now), y: .value("%", f.current)).foregroundStyle(Theme.accent).symbolSize(24)
+        if let d = hoverDate {
+            PointMark(x: .value("t", d), y: .value("%", f.combined(at: d))).foregroundStyle(Theme.ink).symbolSize(22)
+        }
+    }
+
+    @ChartContentBuilder
+    private func actualMarks(_ p: WeekForecast.Plan, color: Color) -> some ChartContent {
+        ForEach(Array(p.actual.enumerated()), id: \.offset) { _, pt in
+            if f.plans.count == 1 {
+                AreaMark(x: .value("t", pt.0), y: .value("%", pt.1)).foregroundStyle(color.opacity(0.1))
+            }
+            LineMark(x: .value("t", pt.0), y: .value("%", pt.1), series: .value("s", p.id))
+                .foregroundStyle(color).lineStyle(StrokeStyle(lineWidth: 2))
+        }
+    }
+
+    @ChartContentBuilder
+    private func aheadMarks(_ p: WeekForecast.Plan, color: Color, now: Date) -> some ChartContent {
+        let end: (Date, Double) = p.runsOut.map { ($0, 100) } ?? (p.reset, min(p.atReset, 100))
+        LineMark(x: .value("t", now), y: .value("%", p.current), series: .value("s", p.id + "-ahead"))
+            .foregroundStyle(color.opacity(0.6)).lineStyle(StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
+        LineMark(x: .value("t", end.0), y: .value("%", end.1), series: .value("s", p.id + "-ahead"))
+            .foregroundStyle(color.opacity(0.6)).lineStyle(StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
+        PointMark(x: .value("t", now), y: .value("%", p.current)).foregroundStyle(color).symbolSize(24)
+        if let out = p.runsOut {
+            PointMark(x: .value("t", out), y: .value("%", 100)).foregroundStyle(Theme.danger).symbolSize(28)
+        }
+        if let d = hoverDate, let v = p.value(at: d) {
+            PointMark(x: .value("t", d), y: .value("%", v)).foregroundStyle(Theme.ink).symbolSize(22)
+        }
+    }
+
     private var chart: some View {
         let now = Date()
+        let shown: [WeekForecast.Plan] = combined ? [] : f.plans + f.extras
         return Chart {
-            if f.sharedReset, let p = f.plans.first {
-                LineMark(x: .value("t", p.start), y: .value("%", 0), series: .value("s", "pace"))
-                    .foregroundStyle(Theme.subtle.opacity(0.7)).lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
-                LineMark(x: .value("t", p.reset), y: .value("%", 100), series: .value("s", "pace"))
-                    .foregroundStyle(Theme.subtle.opacity(0.7)).lineStyle(StrokeStyle(lineWidth: 1, dash: [3, 3]))
-            }
+            paceMarks
             if combined {
-                let series = f.combinedSeries(now: now)
-                ForEach(Array(series.actual.enumerated()), id: \.offset) { _, pt in
-                    AreaMark(x: .value("t", pt.0), y: .value("%", pt.1)).foregroundStyle(Theme.accent.opacity(0.1))
-                    LineMark(x: .value("t", pt.0), y: .value("%", pt.1), series: .value("s", "combined"))
-                        .foregroundStyle(Theme.accent).lineStyle(StrokeStyle(lineWidth: 2))
-                }
-                ForEach(Array(series.ahead.enumerated()), id: \.offset) { _, pt in
-                    LineMark(x: .value("t", pt.0), y: .value("%", pt.1), series: .value("s", "combined-ahead"))
-                        .foregroundStyle(Theme.accent.opacity(0.6)).lineStyle(StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
-                }
-                PointMark(x: .value("t", now), y: .value("%", f.current)).foregroundStyle(Theme.accent).symbolSize(24)
-                if let d = hoverDate {
-                    PointMark(x: .value("t", d), y: .value("%", f.combined(at: d))).foregroundStyle(Theme.ink).symbolSize(22)
-                }
+                combinedMarks(now: now)
             }
-            ForEach(combined ? [] : f.plans + f.extras) { p in
-                let color = colors[p.id] ?? Theme.accent
-                let end: (Date, Double) = p.runsOut.map { ($0, 100) } ?? (p.reset, min(p.atReset, 100))
-                ForEach(Array(p.actual.enumerated()), id: \.offset) { _, pt in
-                    if f.plans.count == 1 {
-                        AreaMark(x: .value("t", pt.0), y: .value("%", pt.1)).foregroundStyle(color.opacity(0.1))
-                    }
-                    LineMark(x: .value("t", pt.0), y: .value("%", pt.1), series: .value("s", p.id))
-                        .foregroundStyle(color).lineStyle(StrokeStyle(lineWidth: 2))
-                }
-                LineMark(x: .value("t", now), y: .value("%", p.current), series: .value("s", p.id + "-ahead"))
-                    .foregroundStyle(color.opacity(0.6)).lineStyle(StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
-                LineMark(x: .value("t", end.0), y: .value("%", end.1), series: .value("s", p.id + "-ahead"))
-                    .foregroundStyle(color.opacity(0.6)).lineStyle(StrokeStyle(lineWidth: 1.5, dash: [4, 3]))
-                PointMark(x: .value("t", now), y: .value("%", p.current)).foregroundStyle(color).symbolSize(24)
-                if let out = p.runsOut {
-                    PointMark(x: .value("t", out), y: .value("%", 100)).foregroundStyle(Theme.danger).symbolSize(28)
-                }
-                if let d = hoverDate, let v = p.value(at: d) {
-                    PointMark(x: .value("t", d), y: .value("%", v)).foregroundStyle(Theme.ink).symbolSize(22)
-                }
+            ForEach(shown) { p in
+                let color: Color = colors[p.id] ?? Theme.accent
+                actualMarks(p, color: color)
+                aheadMarks(p, color: color, now: now)
             }
             if let d = hoverDate {
                 RuleMark(x: .value("hover", d)).foregroundStyle(Theme.subtle.opacity(0.5))
